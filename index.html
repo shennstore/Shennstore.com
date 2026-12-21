@@ -114,22 +114,40 @@ footer{max-width:1060px;margin:0 auto;padding:0 16px 32px;color:var(--mute);font
 .tl li.done{color:var(--ink)}
 .tl li.done::before{border-color:#1FA855;background:#1FA855}
 @media (prefers-reduced-motion:reduce){#drawer{transition:none}}
+.stars{display:inline-flex;color:var(--legend);letter-spacing:1px;line-height:1}
+.stars .off{color:var(--line)}
+.rsum{display:flex;align-items:center;gap:6px;font-size:.85rem;color:var(--mute)}
+.rsum b{color:var(--ink)}
+#reviews{margin:36px 0 0}
+#reviews[hidden]{display:none}
+#reviews h2{font-size:1.25rem;margin-bottom:12px}
+.rev{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:6px;padding:10px 12px;margin:0 0 10px}
+.rev .rhead{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.rev p{margin:6px 0 0;word-break:break-word}
+.rev small{color:var(--mute)}
+#rateBox{margin:12px 0}
+#rateBox[hidden]{display:none}
+.rbox{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px;margin:8px 0}
+.rbox h3{font-size:1rem;margin-bottom:4px}
+.pick{display:flex;gap:2px;margin:4px 0 8px}
+.pick button{background:none;border:0;font-size:2rem;line-height:1;padding:2px 4px;color:var(--line)}
+.pick button.on{color:var(--legend)}
 </style>
 </head>
 <body>
 <header>
   <span class="brand">shennstore</span>
-  <span class="hbtns"><button class="snd" id="sndBtn" type="button" aria-pressed="true" aria-label="Suara nyala" title="Suara">🔊</button><button class="cartbtn" id="openCart" aria-label="Buka keranjang">Keranjang (<span id="count">0</span>)</button></span>
+  <span class="hbtns"><button class="cartbtn" id="openCart" aria-label="Buka keranjang">Keranjang (<span id="count">0</span>)</button></span>
 </header>
 <main>
   <section class="hero">
     <h1>DL &amp; BGL Growblox</h1>
     <p>Pilih jumlah lock, isi nama akun dan dunia pengambilan, lalu bayar dengan scan QRIS dari e-wallet atau m-banking mana saja.</p>
-    <div class="slots" aria-hidden="true"><span style="--c:var(--rare)"><img data-k="bgl" alt=""></span><span style="--c:var(--epic)"><img data-k="dl" alt=""></span></div>
   </section>
   <p class="note" style="margin:0 0 12px"><button class="add" id="lastLink" type="button" hidden>🔎 Lihat status pesanan terakhir</button></p>
   <section id="admin" hidden><h2>Panel admin</h2><p class="note">Halaman ini hanya membuat teks data.json yang baru. Salin hasilnya lalu tempel ke data.json di GitHub.</p><h3 style="margin-top:14px">Pesanan masuk</h3><textarea id="pasteOrd" rows="5" class="buyer" placeholder="Tempel pesan WhatsApp pembeli di sini"></textarea><div id="ordInfo" class="osum2" hidden></div><div class="arow"><button class="cartbtn" id="ordPaid" hidden>✓ Lunas (kurangi stok)</button><button class="cartbtn" id="ordSent" hidden>📦 Tandai terkirim</button></div><div id="ordList"></div><h3 style="margin-top:14px">Stok dan harga</h3><div id="adminRows"></div><h3 style="margin-top:14px">data.json baru</h3><textarea id="outJson" rows="10" class="buyer" readonly></textarea><div class="arow"><button class="cartbtn" id="copyJson">Salin</button><a class="note" href="https://github.com/SeprianRamadhani/Shennstore.com/edit/main/data.json" target="_blank" rel="noopener">Buka data.json di GitHub</a></div><p class="note" id="copyMsg" role="status"></p></section>
   <div class="grid" style="margin-top:24px" id="grid"></div>
+  <section id="reviews" hidden><h2>Ulasan pembeli</h2><div id="revList"></div></section>
 </main>
 <footer>Toko ini tidak berafiliasi dengan pembuat Growblox. Harga dan stok bisa berubah sebelum pesananmu dikonfirmasi admin.</footer>
 
@@ -137,7 +155,7 @@ footer{max-width:1060px;margin:0 auto;padding:0 16px 32px;color:var(--mute);font
   <div class="drawerhead"><h2>Keranjang</h2><button class="close" id="closeCart" aria-label="Tutup keranjang">×</button></div>
   <div id="lines"></div>
   <div class="total"><span>Total</span><span id="total">Rp0</span></div>
-  <input class="buyer" id="nick" placeholder="Nama akun game kamu" aria-label="Nama akun game"><input class="buyer" id="world" placeholder="Dunia pengambilan (world)" aria-label="Dunia pengambilan">
+  <input class="buyer" id="nick" placeholder="Username (Sesuai dengan yang di Growblox)" aria-label="Username"><input class="buyer" id="world" placeholder="Tujuan World" aria-label="Tujuan World">
   <button class="wa" id="checkout" disabled="">Bayar lewat QRIS</button>
   <p class="note">Pembayaran lewat QRIS: bisa dari semua e-wallet dan m-banking.</p>
 </aside>
@@ -155,6 +173,7 @@ footer{max-width:1060px;margin:0 auto;padding:0 16px 32px;color:var(--mute);font
 <div class="ometa"><span>No. pesanan</span><b id="procId"></b></div>
 <div id="procSum" class="osum2"></div>
 <ol class="tl" id="procTl"><li class="on"><b>Pembayaran dicek admin</b><small id="procSm">Sedang menunggu konfirmasi</small></li><li><b>Lock disiapkan</b></li><li><b>Dikirim ke dunia kamu</b></li></ol>
+<div id="rateBox" hidden></div>
 <div class="obtns"><a class="go" id="procWa" href="#" target="_blank" rel="noopener">Kirim bukti bayar via WhatsApp</a><button class="alt" id="procRefresh" type="button">↻ Muat ulang status</button><button class="plain" id="procClose" type="button">Selesai</button></div>
 <p class="note">Simpan nomor pesanan ini. Kirim bukti bayar ke admin supaya prosesnya lebih cepat.</p>
 </div></div>
@@ -167,8 +186,8 @@ let WA_NUMBER = "6281234567890"; // nomor WhatsApp kamu, format 62 tanpa + atau 
 const API = "https://shennstore-api.seprianramadhani33.workers.dev"; // alamat Worker Cloudflare, contoh: "https://shennstore-api.namakamu.workers.dev". Kosong = mode lama (konfirmasi manual lewat data.json)
 const IMG = {dl:"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAMAAAD04JH5AAAAwFBMVEUeWJ8WoeAjYtlU4u0h4O6a5fdNZaMVJlculrcSUm/07uYSM6ZGRXJjmM5ZkLBGOWpPbs0gJDhKOIghPsSQv+3////5/fsH+/wDpPkYZvsmNHIKmvjP/f4OOIkYNXgql84oNoi1+/wW6/wllu0y6PQBs+0vRpIqK3EjZPYsNVYERY5miMhvhbIDRXVI4+hZisgVKnILc/QWLIcmK4gsi88qKVHL6vo85t1KWagzRHZWk8mSyfQXl9VVibgsi+py1/miQBO8AAAAQHRSTlP///////////////////////////8A////////////////////////////////////////////////////////BE+NBQAADuBJREFUeNrFmw1fokwXhwch0cxq7+epZQcZUDQEM0mlTVP7/t/q/p8ZVMCXoNq957daW8JcnDnvM7G7EyMJgpnjCC6+NrzZzBMiFuapedipX/CAf+MIeGWA5JumFupLUhlARCyKnC+PKKK7sEhUAri6SqKaXfMxbP9rw7Ztf7OpbWpRcHVVGiDkgmm41PqWIW+kMYeHpQFM4bCNlc5v0y0+/7LUfbRoys2yAJ0x7G/SaDTc7xqNxrVwonGnDMCPq1Aw3192vm906e3addmY34QfAsD8HN+yGp37bx2dxmCgRd6hOR4CBHGk/SmAuASAmM0gAdsFwOV9575DIJ1u5QHBd+WlOwDL8h345g8BeODREmgXGC8YeOu+9/t9o9//XXrIjz+9d3FtBzfYAfDgYx0IAy+C4bjvAOgqhIv+z0+NPh6h85JKwh1YPpuVAYC9kON41/U3KYSLC/2zADqJsSsJpARKAYzhvN2V5er/f3ujqzG/BIBMe6WHYSgAXc1PAGu4A4SF8VmAkPPx3N/M3zG6JHxcrWP9tQGGpg0sa1DupWl0iYZLdXoGWkjyBfONPx8X9CAHwBG94Lnn729vb6k2X/zu/eyTO/9MaOiRHnQw+34Z7MibBecBYILvbxc7AAjTGHwGwLYHWDpDqlFZAOF5Y9eyVlsJyPXv/exprkth1S49EIZxjdb/2ZOKuNUD17b8yMlnR3kA5G8ZgIv3p6c+PQyjxKJqJoI0hLQGHuFJ7ypfgMdwx0iRTi+B5zlzCUCC63R1qPKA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",bgl:"data:image/png;base64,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"};
 const ITEMS = [
-  {id:1,name:"DL",img:IMG.bgl,cat:"Lock",rar:"Langka",price:2500,stock:500,desc:"Lock mata uang Growblox. Dikirim lewat drop atau trade di dunia pilihanmu."},
-  {id:2,name:"BGL",img:IMG.dl,cat:"Lock",rar:"Epik",price:250000,stock:20,desc:"Lock bernilai tinggi Growblox. Dikirim lewat drop atau trade di dunia pilihanmu."}
+  {id:1,name:"DL",img:IMG.bgl,cat:"Lock",rar:"Langka",price:2500,stock:500,desc:"DL = 100WL. Dikirim lewat drop di display box atau donate (Rec=Sediakan display box di worldmu!)"},
+  {id:2,name:"BGL",img:IMG.dl,cat:"Lock",rar:"Epik",price:250000,stock:20,desc:"BGL = 100DL. Dikirim lewat drop di display box atau donate (Rec=Sediakan display box di worldmu!)"}
 ];
 // =============================
 
@@ -189,6 +208,7 @@ function render(){
       <img class="ico" src="${i.img}" alt="">
       <h3>${i.name}</h3>
       <span class="rar">Growblox</span>
+      ${ratingLine(i.id)}
       <p>${i.desc}</p>
       <div class="row"><span class="price">${rp(i.price)}</span>
       <button class="add" data-id="${i.id}" ${left < 1 ? "disabled" : ""}>${left < 1 ? "Habis" : "Tambah"}</button></div>
@@ -217,8 +237,7 @@ function change(id, d){
   render(); renderCart();
 }
 
-let AC = null, soundOn = true;
-try{ soundOn = localStorage.getItem("snd") !== "off"; }catch(e){}
+let AC = null, soundOn = false; // suara dimatikan karena tombol suara dihapus. Ubah ke true untuk menyalakan lagi bunyi saat menambah item
 function beep(){
   if (!soundOn) return;
   try{
@@ -231,9 +250,6 @@ function beep(){
     o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + .22);
   }catch(e){}
 }
-function paintSnd(){ const b = $("sndBtn"); b.textContent = soundOn ? "🔊" : "🔇"; b.setAttribute("aria-pressed", String(soundOn)); b.setAttribute("aria-label", soundOn ? "Suara nyala" : "Suara mati"); }
-$("sndBtn").onclick = () => { soundOn = !soundOn; try{ localStorage.setItem("snd", soundOn ? "on" : "off"); }catch(e){} paintSnd(); beep(); };
-paintSnd();
 $("grid").addEventListener("click", e => { const b = e.target.closest(".add"); if (b){ beep(); change(b.dataset.id, 1); } });
 $("lines").addEventListener("click", e => { const b = e.target.closest("[data-d]"); if (b) change(b.dataset.id, +b.dataset.d); });
 $("openCart").onclick = () => $("drawer").classList.add("open");
@@ -297,7 +313,7 @@ function showProc(L){
   let num = String(WA_NUMBER).replace(/[^0-9]/g, ""); if (num.startsWith("0")) num = "62" + num.slice(1);
   const msg = "Halo shennstore, saya sudah bayar.\nNo. pesanan: " + L.id + "\n" + L.lines.join("\n") + "\nTotal: " + rp(L.total) + "\nAkun: " + L.nick + "\nDunia: " + L.world + "\n(bukti bayar saya kirim di chat ini)";
   $("procWa").href = "https://wa.me/" + num + "?text=" + encodeURIComponent(msg);
-  CUR = L.id; setProcStatus(curStatus()); if (API) fetchStatus();
+  CUR = L.id; setProcStatus(curStatus()); renderRate(); if (API) fetchStatus();
   try{ localStorage.setItem("ss_ord", JSON.stringify(L)); localStorage.setItem("ss_open", "1"); }catch(e){}
   $("proc").hidden = false; $("procClose").focus();
   }
@@ -341,8 +357,8 @@ $("qrisDl").onclick = async () => {
 document.addEventListener("keydown", e => { if (e.key === "Escape") $("order").hidden = true; });
 $("checkout").onclick = () => {
   const nick = $("nick").value.trim(), world = $("world").value.trim();
-  if (!nick){ $("nick").focus(); $("nick").placeholder = "Isi nama akun dulu"; return; }
-  if (!world){ $("world").focus(); $("world").placeholder = "Isi dunia pengambilan dulu"; return; }
+  if (!nick){ $("nick").focus(); $("nick").placeholder = "Isi username dulu"; return; }
+  if (!world){ $("world").focus(); $("world").placeholder = "Isi tujuan world dulu"; return; }
   let total = 0;
   const lines = Object.keys(cart).map(id => {
     const i = ITEMS.find(x => x.id == id), q = cart[id];
@@ -358,16 +374,87 @@ const ADMIN = new URLSearchParams(location.search).has('admin') && !API;
 let CUR = null;
 const ST = {};
 function curStatus(){ return API ? (ST[CUR] || "pending") : (ORDERS[CUR] || {}).s; }
+const OD = {};
+let RATE = {summary:{}, reviews:[]};
 async function fetchStatus(){
   if (!API || !CUR) return;
   const id = CUR;
-  try{ const r = await fetch(API + "/api/order/" + encodeURIComponent(id), {cache:"no-store"}); if (r.ok) ST[id] = (await r.json()).status; }catch(e){}
-  if (!$("proc").hidden && CUR === id) setProcStatus(curStatus());
+  try{ const r = await fetch(API + "/api/order/" + encodeURIComponent(id), {cache:"no-store"}); if (r.ok){ const d = await r.json(); ST[id] = d.status; OD[id] = d; } }catch(e){}
+  if (!$("proc").hidden && CUR === id){ setProcStatus(curStatus()); renderRate(); }
+}
+function starsHtml(n){ const f = Math.max(0, Math.min(5, Math.round(n))); return '<span class="stars" aria-hidden="true">' + "★".repeat(f) + '<span class="off">' + "★".repeat(5 - f) + '</span></span>'; }
+function ratingLine(id){
+  if (!API) return "";
+  const r = RATE.summary[id];
+  return r ? `<div class="rsum" aria-label="Rating ${r.avg.toFixed(1)} dari 5">${starsHtml(r.avg)} <b>${r.avg.toFixed(1)}</b> (${r.count} ulasan)</div>` : `<div class="rsum">Belum ada ulasan</div>`;
+}
+async function loadRatings(){
+  if (!API) return;
+  try{ const r = await fetch(API + "/api/ratings?t=" + Date.now(), {cache:"no-store"}); if (!r.ok) return; RATE = await r.json(); }catch(e){ return; }
+  render(); renderCart(); renderReviews();
+}
+function renderReviews(){
+  const sec = $("reviews"), box = $("revList"); box.textContent = "";
+  const list = (RATE.reviews || []).slice(0, 10);
+  sec.hidden = !API || !list.length;
+  list.forEach(v => {
+    const it = ITEMS.find(x => x.id == v.item);
+    const d = document.createElement("div"); d.className = "rev";
+    const h = document.createElement("div"); h.className = "rhead";
+    const a = document.createElement("b"); a.textContent = (it ? it.name : "Produk") + " · " + v.user;
+    const st = document.createElement("span"); st.className = "stars"; st.setAttribute("role", "img"); st.setAttribute("aria-label", v.stars + " dari 5 bintang"); st.textContent = "★".repeat(v.stars);
+    const off = document.createElement("span"); off.className = "off"; off.textContent = "★".repeat(5 - v.stars); st.appendChild(off);
+    h.append(a, st); d.appendChild(h);
+    if (v.comment){ const p = document.createElement("p"); p.textContent = v.comment; d.appendChild(p); }
+    const sm = document.createElement("small"); sm.textContent = new Date(v.t).toLocaleDateString("id-ID", {day:"numeric", month:"short", year:"numeric"}); d.appendChild(sm);
+    box.appendChild(d);
+  });
+}
+function renderRate(){
+  const box = $("rateBox"); box.textContent = "";
+  const d = API && CUR ? OD[CUR] : null;
+  if (!d || d.status !== "sent"){ box.hidden = true; return; }
+  const todo = (d.items || []).filter(i => !(d.rated || []).includes(i.id));
+  box.hidden = false;
+  if (!todo.length){ const p = document.createElement("p"); p.className = "note"; p.style.textAlign = "center"; p.textContent = "Terima kasih, rating kamu sudah kami terima! ⭐"; box.appendChild(p); return; }
+  const h = document.createElement("h3"); h.textContent = "Bagaimana belanjamu?"; h.style.textAlign = "center"; box.appendChild(h);
+  todo.forEach(it => box.appendChild(rateForm(it, CUR)));
+}
+function rateForm(it, orderId){
+  const wrap = document.createElement("div"); wrap.className = "rbox";
+  const h = document.createElement("h3"); h.textContent = "Rating untuk " + it.name; wrap.appendChild(h);
+  let stars = 0;
+  const pick = document.createElement("div"); pick.className = "pick"; pick.setAttribute("role", "group"); pick.setAttribute("aria-label", "Pilih bintang");
+  const btns = [1, 2, 3, 4, 5].map(n => {
+    const b = document.createElement("button"); b.type = "button"; b.textContent = "★"; b.setAttribute("aria-label", n + " bintang"); b.setAttribute("aria-pressed", "false");
+    b.onclick = () => { stars = n; btns.forEach((x, i) => { x.classList.toggle("on", i < n); x.setAttribute("aria-pressed", String(i + 1 === n)); }); };
+    pick.appendChild(b); return b;
+  });
+  wrap.appendChild(pick);
+  const inp = document.createElement("input"); inp.className = "buyer"; inp.maxLength = 140; inp.placeholder = "Komentar singkat (boleh dikosongkan)"; inp.setAttribute("aria-label", "Komentar"); wrap.appendChild(inp);
+  const msg = document.createElement("p"); msg.className = "note"; msg.setAttribute("role", "status");
+  const send = document.createElement("button"); send.type = "button"; send.className = "add"; send.textContent = "Kirim rating";
+  send.onclick = async () => {
+    if (!stars){ msg.textContent = "Pilih bintangnya dulu."; return; }
+    send.disabled = true; msg.textContent = "Mengirim…";
+    try{
+      const r = await fetch(API + "/api/rate", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({order:orderId, item:it.id, stars, comment:inp.value})});
+      const d = await r.json().catch(() => ({}));
+      if (r.ok || r.status === 409){
+        const od = OD[orderId]; if (od){ od.rated = od.rated || []; if (!od.rated.includes(it.id)) od.rated.push(it.id); }
+        renderRate(); loadRatings(); return;
+      }
+      msg.textContent = d.error || "Gagal mengirim rating. Coba lagi.";
+    }catch(e){ msg.textContent = "Tidak bisa terhubung ke server. Coba lagi."; }
+    send.disabled = false;
+  };
+  wrap.append(send, msg);
+  return wrap;
 }
 function applyData(S){ if(S.wa) WA_NUMBER = S.wa; ORDERS = S.orders || {}; ITEMS.forEach(i=>{ const o=(S.items||{})[i.id]; if(o){ i.stock=o.stock; i.price=o.price; } }); }
 async function loadData(){
   if (API){
-    try{ const r = await fetch(API + "/api/items?t=" + Date.now(), {cache:"no-store"}); if (r.ok){ applyData(await r.json()); return true; } }catch(e){}
+    try{ const r = await fetch(API + "/api/items?t=" + Date.now(), {cache:"no-store"}); if (r.ok){ applyData(await r.json()); loadRatings(); return true; } }catch(e){}
     return false;
   }
   try{ const r = await fetch('data.json?t=' + Date.now(), {cache:'no-store'}); if(!r.ok) return false; applyData(await r.json()); return true; }catch(e){ return false; }
