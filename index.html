@@ -157,6 +157,7 @@ footer{max-width:1060px;margin:0 auto;padding:0 16px 32px;color:var(--mute);font
   <div class="total"><span>Total</span><span id="total">Rp0</span></div>
   <input class="buyer" id="nick" placeholder="Username (Sesuai dengan yang di Growblox)" aria-label="Username"><input class="buyer" id="world" placeholder="Tujuan World" aria-label="Tujuan World">
   <button class="wa" id="checkout" disabled="">Bayar lewat QRIS</button>
+  <p class="note" id="cartMsg" role="status"></p>
   <p class="note">Pembayaran lewat QRIS: bisa dari semua e-wallet dan m-banking.</p>
 </aside>
 
@@ -164,6 +165,7 @@ footer{max-width:1060px;margin:0 auto;padding:0 16px 32px;color:var(--mute);font
 <div class="ohead"><span class="obadge">✓ PESANAN SIAP</span><h2>Satu scan lagi, lock jadi milikmu!</h2><p>Scan QRIS di bawah dari e-wallet atau m-banking favoritmu. Pesananmu dikonfirmasi admin setelah pembayaran masuk, lalu lock dikirim ke dunia pilihanmu.</p></div>
 <div id="orderSum" class="osum2"></div>
 <div class="qwrap"><img id="qrisImg" alt="Kode QRIS toko" hidden><p class="note" id="qrisEmpty">Kode QRIS belum dipasang oleh penjual.</p></div>
+<p class="note" id="holdMsg" role="status" style="text-align:center"></p>
 <ol class="steps"><li>Buka e-wallet atau m-banking, lalu pilih bayar dengan scan QR.</li><li id="step2"></li><li>Simpan bukti pembayaranmu.</li></ol>
 <div class="obtns"><button class="go" id="qrisDl" type="button" hidden>⬇ Simpan gambar QRIS</button><p class="note" id="qrisMsg" role="status" style="text-align:center"></p><button class="alt" id="paidBtn" type="button">Cek status pembayaran</button><button class="plain" id="closeOrder" type="button">Tutup</button></div>
 </div></div>
@@ -2504,10 +2506,11 @@ function leftOf(id){
 }
 function deriveStock(){ const b = ITEMS.find(x => x.id === 2); if (b) b.stock = Math.floor(dlStock() / PER[2]); }
 function fitCart(){
-  const pool = dlStock();
+  const was = JSON.stringify(cart), pool = dlStock();
   if (cart[2]) cart[2] = Math.min(cart[2], Math.floor(pool / PER[2]));
   if (cart[1]) cart[1] = Math.min(cart[1], pool - PER[2] * (cart[2] || 0));
   Object.keys(cart).forEach(id => { if (!ITEMS.find(x => x.id == id) || !(cart[id] >= 1)) delete cart[id]; });
+  return JSON.stringify(cart) !== was;
 }
 try{const S=JSON.parse(document.getElementById("state").textContent);if(S.wa)WA_NUMBER=S.wa;ORDERS=S.orders||{};ITEMS.forEach(i=>{const o=(S.items||{})[i.id];if(o){i.stock=o.stock;i.price=o.price}})}catch(e){}
 deriveStock();
@@ -2518,7 +2521,7 @@ let cart = {};
 
 
 function render(){
-  fitCart();
+  if (fitCart()) $("cartMsg").textContent = "Stok berubah, jumlah di keranjang sudah disesuaikan.";
   const list = ITEMS;
   $("grid").innerHTML = list.length ? list.map(i => {
     const left = leftOf(i.id);
@@ -2549,6 +2552,7 @@ function renderCart(){
 }
 
 function change(id, d){
+  $("cartMsg").textContent = "";
   const i = ITEMS.find(x => x.id == id);
   const q = (cart[id] || 0) + d;
   if (q <= 0) delete cart[id]; else if (d < 0 || leftOf(id) >= d) cart[id] = q;
@@ -2604,8 +2608,18 @@ function showOrder(lines, total, nick, world){
   $("order").hidden = false;
   $("closeOrder").focus();
 }
-$("closeOrder").onclick = () => { $("order").hidden = true; };
+$("closeOrder").onclick = () => closeOrderModal();
 function setProcStatus(s){
+  if (s === "nostock"){
+    $("procBack").hidden = true;
+    $("procBadge").textContent = "⚠ STOK HABIS";
+    $("procH").textContent = "Stok habis saat pembayaranmu masuk";
+    $("procP").textContent = "Maaf, stok habis sebelum pesananmu sempat dikonfirmasi. Admin sudah diberi tahu dan akan mengembalikan uangmu atau menghubungimu. Kirim bukti bayar lewat WhatsApp supaya lebih cepat.";
+    $("procSm").textContent = "Menunggu admin";
+    document.querySelectorAll("#procTl li").forEach(li => { li.className = ""; });
+    $("procSpin").hidden = true; $("procWa").hidden = false;
+    return;
+  }
   if (s === "rejected" || s === "expired" || s === "cancelled"){
     $("procBack").hidden = true;
     $("procBadge").textContent = s === "expired" ? "⌛ KEDALUWARSA" : s === "cancelled" ? "✕ DIBATALKAN" : "✕ DITOLAK";
@@ -2642,16 +2656,15 @@ $("paidBtn").onclick = async () => {
   if (!LAST) return;
   const b = $("paidBtn"), label = b.textContent;
   if (API){
-    b.disabled = true; b.textContent = "Mengirim pesanan…";
+    b.disabled = true; b.textContent = "Memeriksa…";
     try{
-      const r = await fetch(API + "/api/order", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({lines:LAST.items, nick:LAST.nick, world:LAST.world, total:LAST.total})});
+      const r = await fetch(API + "/api/claim", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({order:LAST.id})});
       const d = await r.json().catch(() => ({}));
       if (!r.ok){
-        $("qrisMsg").textContent = d.error === "stock" ? "Stok " + d.item + " tidak cukup. Jumlah di keranjang sudah disesuaikan, tutup lalu cek lagi." : (d.error || "Gagal mengirim pesanan. Coba lagi.");
-        loadData().then(() => { render(); renderCart(); });
+        $("qrisMsg").textContent = d.error || "Gagal memeriksa. Coba lagi.";
         return;
       }
-      LAST.id = d.id; LAST.total = d.total;
+      LAST.claimed = true; ST[LAST.id] = d.status; stopHold();
     }catch(e){
       $("qrisMsg").textContent = "Tidak bisa terhubung ke server. Cek koneksimu lalu tekan lagi.";
       return;
@@ -2685,8 +2698,7 @@ $("procBack").onclick = async () => {
   await loadData();
   cart = {}; L.items.forEach(it => { cart[it.id] = it.qty; });
   render(); renderCart();
-  showOrder(L.lines, L.total, L.nick, L.world);
-  LAST.items = L.items;
+  if (!(await openPayment(L.items, L.nick, L.world))) $("drawer").classList.add("open");
 };
 document.addEventListener("keydown", e => { if (e.key === "Escape") $("proc").hidden = true; });
 function dataBlob(u){ const p = u.split(","), t = p[0].match(/:(.*?);/)[1], s = atob(p[1]), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return new Blob([a], {type:t}); }
@@ -2702,20 +2714,80 @@ $("qrisDl").onclick = async () => {
   const a = document.createElement("a"); a.href = URL.createObjectURL(dataBlob(QR_CUR)); a.download = fn; document.body.appendChild(a); a.click(); a.remove();
   m.textContent = "Kalau tidak tersimpan, tekan lama gambar QRIS lalu pilih Simpan gambar.";
 };
-document.addEventListener("keydown", e => { if (e.key === "Escape") $("order").hidden = true; });
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeOrderModal(); });
 $("checkout").onclick = () => {
   const nick = $("nick").value.trim(), world = $("world").value.trim();
   if (!nick){ $("nick").focus(); $("nick").placeholder = "Isi username dulu"; return; }
   if (!world){ $("world").focus(); $("world").placeholder = "Isi tujuan world dulu"; return; }
-  let total = 0;
-  const lines = Object.keys(cart).map(id => {
-    const i = ITEMS.find(x => x.id == id), q = cart[id];
-    total += i.price * q;
-    return `- ${i.name} x${q} = ${rp(i.price * q)}`;
-  });
-  showOrder(lines, total, nick, world);
-  LAST.items = Object.keys(cart).map(id => ({id:+id, qty:cart[id]}));
+  $("cartMsg").textContent = "";
+  openPayment(Object.keys(cart).map(id => ({id:+id, qty:cart[id]})), nick, world);
 };
+let HOLD_TIMER = null;
+function stopHold(){ clearInterval(HOLD_TIMER); HOLD_TIMER = null; $("holdMsg").textContent = ""; }
+function startHold(ttl){
+  stopHold();
+  const end = Date.now() + ttl * 1000;
+  const tick = () => {
+    const left = Math.max(0, Math.round((end - Date.now()) / 1000));
+    $("holdMsg").textContent = left > 0
+      ? "Stokmu ditahan " + Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0") + ". Segera selesaikan pembayaran."
+      : "Waktu penahanan stok habis. Kalau kamu sudah membayar, tetap tekan Cek status pembayaran.";
+    if (!left) clearInterval(HOLD_TIMER);
+  };
+  tick(); HOLD_TIMER = setInterval(tick, 1000);
+}
+// Menahan stok di server (mode API), lalu menampilkan layar pembayaran. Mengembalikan true kalau berhasil.
+async function openPayment(items, nick, world){
+  const b = $("checkout"), label = b.textContent;
+  let lines = null, total = 0, id = null, ttl = 0;
+  if (API){
+    b.disabled = true; b.textContent = "Menahan stok…";
+    try{
+      const r = await fetch(API + "/api/hold", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({lines:items, nick, world})});
+      const d = await r.json().catch(() => ({}));
+      if (r.ok){
+        id = d.id; total = d.total; ttl = d.ttl;
+        lines = d.lines.map(l => `- ${l.name} x${l.qty} = ${rp(l.price * l.qty)}`);
+      }else{
+        const msg = d.error === "stock" ? "Stok " + d.item + " tidak cukup. Jumlah di keranjang sudah disesuaikan, cek lagi ya." : (d.error || "Gagal menahan stok. Coba lagi.");
+        await loadData(); render();
+        $("cartMsg").textContent = msg;
+      }
+    }catch(e){ $("cartMsg").textContent = "Tidak bisa terhubung ke server. Cek koneksimu lalu coba lagi."; }
+    b.textContent = label;
+    renderCart();
+    if (!lines) return false;
+  }else{
+    lines = items.map(it => { const i = ITEMS.find(x => x.id == it.id); total += i.price * it.qty; return `- ${i.name} x${it.qty} = ${rp(i.price * it.qty)}`; });
+  }
+  showOrder(lines, total, nick, world);
+  LAST.items = items;
+  if (id){ LAST.id = id; startHold(ttl); }
+  return true;
+}
+function releaseHold(id, keep){
+  try{ return fetch(API + "/api/cancel", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({order:id}), keepalive:!!keep}).catch(() => {}); }catch(e){}
+}
+async function closeOrderModal(){
+  const wasOpen = !$("order").hidden;
+  $("order").hidden = true; stopHold();
+  if (wasOpen && API && LAST && LAST.id && !LAST.claimed && !LAST.released){
+    LAST.released = true;
+    await releaseHold(LAST.id);
+    refreshStock();
+  }
+}
+window.addEventListener("pagehide", () => { if (API && LAST && LAST.id && !LAST.claimed && !LAST.released && !$("order").hidden){ LAST.released = true; releaseHold(LAST.id, true); } });
+// Perbarui stok otomatis supaya pembeli tidak memesan barang yang sudah habis.
+async function refreshStock(){
+  if (!API || document.hidden || !$("order").hidden) return;
+  const snap = () => JSON.stringify(ITEMS.map(i => [i.id, i.stock, i.price]));
+  const before = snap();
+  await loadData();
+  if (snap() !== before){ render(); renderCart(); }
+}
+setInterval(refreshStock, 30000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshStock(); });
 
 document.querySelectorAll("[data-k]").forEach(e => e.src = IMG[e.dataset.k]);
 const ADMIN = new URLSearchParams(location.search).has('admin') && !API;
@@ -2723,7 +2795,7 @@ let CUR = null;
 const ST = {};
 function curStatus(){ return API ? (ST[CUR] || "pending") : (ORDERS[CUR] || {}).s; }
 const OD = {};
-let RATE = {summary:{}, reviews:[]};
+let RATE = {summary:{}, reviews:[]}, RATE_AT = 0;
 async function fetchStatus(){
   if (!API || !CUR) return;
   const id = CUR;
@@ -2802,7 +2874,7 @@ function rateForm(it, orderId){
 function applyData(S){ if(S.wa) WA_NUMBER = S.wa; ORDERS = S.orders || {}; ITEMS.forEach(i=>{ const o=(S.items||{})[i.id]; if(o){ i.stock=o.stock; i.price=o.price; } }); deriveStock(); }
 async function loadData(){
   if (API){
-    try{ const r = await fetch(API + "/api/items?t=" + Date.now(), {cache:"no-store"}); if (r.ok){ applyData(await r.json()); loadRatings(); return true; } }catch(e){}
+    try{ const r = await fetch(API + "/api/items?t=" + Date.now(), {cache:"no-store"}); if (r.ok){ applyData(await r.json()); if (Date.now() - RATE_AT > 120000){ RATE_AT = Date.now(); loadRatings(); } return true; } }catch(e){}
     return false;
   }
   try{ const r = await fetch('data.json?t=' + Date.now(), {cache:'no-store'}); if(!r.ok) return false; applyData(await r.json()); return true; }catch(e){ return false; }
