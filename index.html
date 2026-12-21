@@ -165,7 +165,7 @@ footer{max-width:1060px;margin:0 auto;padding:0 16px 32px;color:var(--mute);font
 <div id="orderSum" class="osum2"></div>
 <div class="qwrap"><img id="qrisImg" alt="Kode QRIS toko" hidden><p class="note" id="qrisEmpty">Kode QRIS belum dipasang oleh penjual.</p></div>
 <ol class="steps"><li>Buka e-wallet atau m-banking, lalu pilih bayar dengan scan QR.</li><li id="step2"></li><li>Simpan bukti pembayaranmu.</li></ol>
-<div class="obtns"><button class="go" id="qrisDl" type="button" hidden>⬇ Simpan gambar QRIS</button><p class="note" id="qrisMsg" role="status" style="text-align:center"></p><button class="alt" id="paidBtn" type="button">✓ Saya sudah bayar</button><button class="plain" id="closeOrder" type="button">Tutup</button></div>
+<div class="obtns"><button class="go" id="qrisDl" type="button" hidden>⬇ Simpan gambar QRIS</button><p class="note" id="qrisMsg" role="status" style="text-align:center"></p><button class="alt" id="paidBtn" type="button">Cek status pembayaran</button><button class="plain" id="closeOrder" type="button">Tutup</button></div>
 </div></div>
 <div id="proc" role="dialog" aria-modal="true" aria-label="Pesanan diproses" hidden><div class="box">
 <div class="ohead"><span class="obadge" id="procBadge">⏳ DIPROSES</span><h2 id="procH">Pembayaranmu sedang dicek</h2><p id="procP">Terima kasih! Admin akan mengecek pembayaranmu, lalu mengirim lock ke dunia pilihanmu.</p></div>
@@ -174,7 +174,8 @@ footer{max-width:1060px;margin:0 auto;padding:0 16px 32px;color:var(--mute);font
 <div id="procSum" class="osum2"></div>
 <ol class="tl" id="procTl"><li class="on"><b>Pembayaran dicek admin</b><small id="procSm">Sedang menunggu konfirmasi</small></li><li><b>Lock disiapkan</b></li><li><b>Dikirim ke dunia kamu</b></li></ol>
 <div id="rateBox" hidden></div>
-<div class="obtns"><a class="go" id="procWa" href="#" target="_blank" rel="noopener">Kirim bukti bayar via WhatsApp</a><button class="alt" id="procRefresh" type="button">↻ Muat ulang status</button><button class="plain" id="procClose" type="button">Selesai</button></div>
+<div class="obtns"><a class="go" id="procWa" href="#" target="_blank" rel="noopener">Kirim bukti bayar via WhatsApp</a><button class="alt" id="procRefresh" type="button">↻ Muat ulang status</button><button class="plain" id="procBack" type="button">Belum bayar? Kembali</button><button class="plain" id="procClose" type="button">Selesai</button></div>
+<p class="note" id="procMsg" role="status" style="text-align:center"></p>
 <p class="note">Simpan nomor pesanan ini. Kirim bukti bayar ke admin supaya prosesnya lebih cepat.</p>
 </div></div>
 <script>
@@ -2574,7 +2575,7 @@ $("closeCart").onclick = () => $("drawer").classList.remove("open");
 document.addEventListener("keydown", e => { if (e.key === "Escape") $("drawer").classList.remove("open"); });
 
 const QRIS_TEXT = "00020101021126570011ID.DANA.WWW011893600915303274630302090327463030303UMI51440014ID.CO.QRIS.WWW0215ID10265358543880303UMI5204594553033605802ID5911Shenn Store6010Kota Medan6105202516304D72C";
-let QR_CUR = "", LAST = null;
+let QR_CUR = "", LAST = null, PROC = null;
 function crc16(s){ let c = 0xFFFF; for (let i = 0; i < s.length; i++){ c ^= s.charCodeAt(i) << 8; for (let j = 0; j < 8; j++) c = (c & 0x8000) ? ((c << 1) ^ 0x1021) & 0xFFFF : (c << 1) & 0xFFFF; } return c.toString(16).toUpperCase().padStart(4, "0"); }
 function qrisDyn(base, amount){
   const tl = []; for (let i = 0; i < base.length;){ const l = parseInt(base.substr(i + 2, 2), 10); tl.push([base.substr(i, 2), base.substr(i + 4, l)]); i += 4 + l; }
@@ -2605,10 +2606,11 @@ function showOrder(lines, total, nick, world){
 }
 $("closeOrder").onclick = () => { $("order").hidden = true; };
 function setProcStatus(s){
-  if (s === "rejected" || s === "expired"){
-    $("procBadge").textContent = s === "expired" ? "⌛ KEDALUWARSA" : "✕ DITOLAK";
-    $("procH").textContent = "Pembayaran tidak ditemukan";
-    $("procP").textContent = "Admin tidak menemukan pembayaranmu, jadi pesanan ini dibatalkan. Kalau kamu sudah bayar, kirim bukti bayar lewat WhatsApp.";
+  if (s === "rejected" || s === "expired" || s === "cancelled"){
+    $("procBack").hidden = true;
+    $("procBadge").textContent = s === "expired" ? "⌛ KEDALUWARSA" : s === "cancelled" ? "✕ DIBATALKAN" : "✕ DITOLAK";
+    $("procH").textContent = s === "cancelled" ? "Pesanan dibatalkan" : "Pembayaran tidak ditemukan";
+    $("procP").textContent = s === "cancelled" ? "Pesanan ini sudah kamu batalkan. Buat pesanan baru dari katalog kalau mau lanjut." : "Admin tidak menemukan pembayaranmu, jadi pesanan ini dibatalkan. Kalau kamu sudah bayar, kirim bukti bayar lewat WhatsApp.";
     $("procSm").textContent = "Pesanan tidak diproses";
     document.querySelectorAll("#procTl li").forEach(li => { li.className = ""; });
     $("procSpin").hidden = true; $("procWa").hidden = false;
@@ -2620,8 +2622,10 @@ function setProcStatus(s){
   $("procSm").textContent = st === 0 ? "Sedang menunggu konfirmasi" : "Selesai";
   document.querySelectorAll("#procTl li").forEach((li, i) => { li.className = (i < st || st === 2) ? "done" : i === st ? "on" : ""; });
   $("procSpin").hidden = st === 2; $("procWa").hidden = st > 0;
+  $("procBack").hidden = st > 0 || !(PROC && PROC.items && PROC.items.length);
 }
 function showProc(L){
+  PROC = L; $("procMsg").textContent = "";
   $("procId").textContent = L.id;
   const ps = $("procSum"); ps.textContent = "";
   const row = (c, a, b) => { const r = document.createElement("div"); r.className = c; const x = document.createElement("span"); x.textContent = a; const y = document.createElement("b"); y.textContent = b; r.append(x, y); return r; };
@@ -2657,6 +2661,33 @@ $("paidBtn").onclick = async () => {
 };
 $("procClose").onclick = () => { $("proc").hidden = true; try{ localStorage.setItem("ss_open", "0"); }catch(e){} };
 $("procRefresh").onclick = () => refreshProc();
+$("procBack").onclick = async () => {
+  const L = PROC;
+  if (!L || !L.items || !L.items.length) return;
+  const b = $("procBack"), label = b.textContent;
+  if (API){
+    b.disabled = true; b.textContent = "Membatalkan…"; $("procMsg").textContent = "";
+    try{
+      const r = await fetch(API + "/api/cancel", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({order:L.id})});
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok){
+        $("procMsg").textContent = d.error || "Gagal kembali. Coba lagi.";
+        if (r.status === 409) fetchStatus();
+        return;
+      }
+    }catch(e){
+      $("procMsg").textContent = "Tidak bisa terhubung ke server. Cek koneksimu lalu coba lagi.";
+      return;
+    }finally{ b.disabled = false; b.textContent = label; }
+  }
+  try{ localStorage.removeItem("ss_ord"); localStorage.setItem("ss_open", "0"); }catch(e){}
+  $("lastLink").hidden = true; $("proc").hidden = true; CUR = null; PROC = null;
+  await loadData();
+  cart = {}; L.items.forEach(it => { cart[it.id] = it.qty; });
+  render(); renderCart();
+  showOrder(L.lines, L.total, L.nick, L.world);
+  LAST.items = L.items;
+};
 document.addEventListener("keydown", e => { if (e.key === "Escape") $("proc").hidden = true; });
 function dataBlob(u){ const p = u.split(","), t = p[0].match(/:(.*?);/)[1], s = atob(p[1]), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return new Blob([a], {type:t}); }
 $("qrisDl").onclick = async () => {
@@ -2796,7 +2827,7 @@ function initAdmin(){
   ordList(); regen();
 }
 loadData().then(()=>{ render(); renderCart(); if(!$('proc').hidden && CUR) setProcStatus(curStatus()); initAdmin(); });
-setInterval(()=>{ if($('proc').hidden) return; if (!API) refreshProc(); else if (!['sent','rejected','expired'].includes(ST[CUR])) fetchStatus(); }, API ? 8000 : 30000);
+setInterval(()=>{ if($('proc').hidden) return; if (!API) refreshProc(); else if (!['sent','rejected','expired','cancelled'].includes(ST[CUR])) fetchStatus(); }, API ? 8000 : 30000);
 
 try{ const o = JSON.parse(localStorage.getItem("ss_ord") || "null"); if (o && o.id){ $("lastLink").hidden = false; $("lastLink").onclick = () => showProc(o); if (localStorage.getItem("ss_open") === "1") showProc(o); } }catch(e){}
 render(); renderCart();
